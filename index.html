@@ -388,7 +388,7 @@ input[type="range"] { width: 100%; accent-color: #5bc8f5; margin-top: 4px; }
       📂 DXF 또는 이미지 선택<br>
       <small style="opacity:.6">.dxf · .png · .jpg · .bmp · .tif</small>
     </label>
-    <input type="file" id="fileInput" accept=".dxf,.png,.jpg,.jpeg,.bmp,.tif,.tiff">
+    <input type="file" id="fileInput" accept=".dxf,.pdf,.png,.jpg,.jpeg,.bmp,.tif,.tiff">
     <div class="info" id="fileInfo">파일을 선택하면 화면에 자동 핏됩니다.</div>
     <button id="fitBtn" disabled>화면 맞춤 (F)</button>
   </div>
@@ -467,6 +467,14 @@ input[type="range"] { width: 100%; accent-color: #5bc8f5; margin-top: 4px; }
   </div>
 </aside>
 
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script>
+// PDF.js worker 설정 (레거시 빌드 — window.pdfjsLib 글로벌 노출)
+if (typeof pdfjsLib !== 'undefined') {
+  pdfjsLib.GlobalWorkerOptions.workerSrc =
+    'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+}
+</script>
 <script>
 'use strict';
 
@@ -475,14 +483,58 @@ input[type="range"] { width: 100%; accent-color: #5bc8f5; margin-top: 4px; }
    DXF 파일 → 엔티티 배열 (mm 좌표계)
 ══════════════════════════════════════════════════════ */
 class DxfParser {
+  // DXF ACI (AutoCAD Color Index) 표준 팔레트 (0=byblock, 7=white, 256=bylayer)
+  static ACI = [
+    '#000000','#FF0000','#FFFF00','#00FF00','#00FFFF','#0000FF','#FF00FF','#FFFFFF',
+    '#414141','#808080','#FF0000','#FF7F7F','#CC0000','#CC6666','#990000','#994C4C',
+    '#7F0000','#7F3F3F','#4C0000','#4C2626','#FF3F00','#FF9F7F','#CC3300','#CC7F66',
+    '#992600','#995F4C','#7F1F00','#7F4F3F','#4C1200','#4C2F26','#FF7F00','#FFBF7F',
+    '#CC6600','#CC9966','#994C00','#997233','#7F3F00','#7F5F3F','#4C2600','#4C3926',
+    '#FFBF00','#FFDF7F','#CC9900','#CCB266','#997200','#998533','#7F5F00','#7F6C3F',
+    '#4C3900','#4C4026','#FFFF00','#FFFF7F','#CCCC00','#CCCC66','#999900','#999933',
+    '#7F7F00','#7F7F3F','#4C4C00','#4C4C26','#BFFF00','#DFFF7F','#99CC00','#B2CC66',
+    '#729900','#857F33','#5F7F00','#6C7F3F','#394C00','#404C26','#7FFF00','#BFFF7F',
+    '#66CC00','#99CC66','#4C9900','#72993F','#3F7F00','#5F7F3F','#264C00','#394C26',
+    '#3FFF00','#9FFF7F','#33CC00','#7FCC66','#269900','#5F9933','#1F7F00','#4F7F3F',
+    '#124C00','#2F4C26','#00FF00','#7FFF7F','#00CC00','#66CC66','#009900','#4C994C',
+    '#007F00','#3F7F3F','#004C00','#264C26','#00FF3F','#7FFF9F','#00CC33','#66CC7F',
+    '#009926','#4C9959','#007F1F','#3F7F4F','#004C12','#264C2F','#00FF7F','#7FFFBF',
+    '#00CC66','#66CC99','#009900','#4C9972','#007F4C','#3F7F5F','#004C2F','#264C39',
+    '#00FFBF','#7FFFDF','#00CC99','#66CCB2','#009972','#4C9985','#007F5F','#3F7F6C',
+    '#004C39','#264C40','#00FFFF','#7FFFFF','#00CCCC','#66CCCC','#009999','#4C9999',
+    '#007F7F','#3F7F7F','#004C4C','#264C4C','#00BFFF','#7FDFFF','#0099CC','#66B2CC',
+    '#007299','#337F85','#005F7F','#3F6C7F','#00394C','#26404C','#007FFF','#7FBFFF',
+    '#0066CC','#6699CC','#004C99','#33728F','#003F7F','#3F5F7F','#00264C','#26394C',
+    '#003FFF','#7F9FFF','#0033CC','#667FCC','#002699','#334C85','#001F7F','#3F4F7F',
+    '#00124C','#262F4C','#0000FF','#7F7FFF','#0000CC','#6666CC','#000099','#4C4C99',
+    '#00007F','#3F3F7F','#00004C','#26264C','#3F00FF','#9F7FFF','#3300CC','#7F66CC',
+    '#260099','#594C85','#1F007F','#4F3F7F','#12004C','#2F264C','#7F00FF','#BF7FFF',
+    '#6600CC','#9966CC','#4C0099','#724C85','#3F007F','#5F3F7F','#26004C','#39264C',
+    '#BF00FF','#DF7FFF','#9900CC','#B266CC','#720099','#854C85','#5F007F','#6C3F7F',
+    '#39004C','#40264C','#FF00FF','#FF7FFF','#CC00CC','#CC66CC','#990099','#994C99',
+    '#7F007F','#7F3F7F','#4C004C','#4C264C','#FF00BF','#FF7FDF','#CC0099','#CC66B2',
+    '#990072','#994C85','#7F005F','#7F3F6C','#4C0039','#4C2640','#FF007F','#FF7FBF',
+    '#CC0066','#CC6699','#99004C','#994C72','#7F003F','#7F3F5F','#4C0026','#4C2639',
+    '#FF003F','#FF7F9F','#CC0033','#CC667F','#990026','#994C59','#7F001F','#7F3F4F',
+    '#4C0012','#4C262F','#333333','#505050','#696969','#828282','#BEBEBE','#D2D2D2',
+  ];
+
+  static aciToHex(ci) {
+    if (ci === 0 || ci === 256) return null; // byblock / bylayer → caller handles
+    if (ci === 7) return '#FFFFFF';
+    const idx = (ci >= 1 && ci <= 255) ? ci : 7;
+    return DxfParser.ACI[idx] ?? '#FFFFFF';
+  }
+
   parse(text) {
     const pairs = this._tokenize(text);
     const header = this._parseHeader(pairs);
+    const layers = this._parseLayers(pairs);
     const blocks  = this._parseBlocks(pairs);
     const entities = this._parseEntities(pairs, blocks);
     const scale = this._insunitsToMm(header.insunits);
     if (scale !== 1) this._scaleEntities(entities, scale);
-    return { header, entities };
+    return { header, layers, entities };
   }
 
   _tokenize(text) {
@@ -524,6 +576,34 @@ class DxfParser {
 
   _insunitsToMm(u) {
     return { 0:1, 1:25.4, 2:304.8, 3:1609344, 4:1, 5:10, 6:1000, 7:1e6, 8:1e9 }[u] ?? 1;
+  }
+
+  _parseLayers(pairs) {
+    // TABLES 섹션에서 LAYER 테이블 파싱 → { layerName: hexColor }
+    const layers = {};
+    const sec = this._section(pairs, 'TABLES');
+    let inLayerTable = false;
+    let layerName = null, colorIdx = 7;
+    for (const { c, v } of sec) {
+      if (c === 0 && v === 'TABLE') { inLayerTable = false; layerName = null; continue; }
+      if (c === 2 && v === 'LAYER') { inLayerTable = true; continue; }
+      if (c === 0 && v === 'ENDTAB') { inLayerTable = false; layerName = null; continue; }
+      if (!inLayerTable) continue;
+      if (c === 0 && v === 'LAYER') {
+        if (layerName !== null) {
+          layers[layerName] = DxfParser.aciToHex(Math.abs(colorIdx)) ?? '#FFFFFF';
+        }
+        layerName = null; colorIdx = 7;
+      } else if (c === 2) {
+        layerName = v;
+      } else if (c === 62) {
+        colorIdx = parseInt(v, 10);
+      }
+    }
+    if (layerName !== null) {
+      layers[layerName] = DxfParser.aciToHex(Math.abs(colorIdx)) ?? '#FFFFFF';
+    }
+    return layers;
   }
 
   _parseBlocks(pairs) {
@@ -574,28 +654,32 @@ class DxfParser {
     }
     const f = k => parseFloat(props[k] ?? 0);
     const fi = k => parseInt(props[k] ?? 0, 10);
+    const layer = props[8] || '0';
+    // group code 62: entity color index (256=bylayer, 0=byblock)
+    const eci = props[62] !== undefined ? parseInt(props[62], 10) : 256;
+    const entityColor = (eci !== 256 && eci !== 0) ? DxfParser.aciToHex(Math.abs(eci)) : null;
 
     switch (type) {
       case 'LINE':
-        return { type:'LINE', layer:props[8]||'0', x1:f(10),y1:f(20), x2:f(11),y2:f(21) };
+        return { type:'LINE', layer, color:entityColor, x1:f(10),y1:f(20), x2:f(11),y2:f(21) };
 
       case 'CIRCLE':
-        return { type:'CIRCLE', layer:props[8]||'0', cx:f(10),cy:f(20), r:f(40) };
+        return { type:'CIRCLE', layer, color:entityColor, cx:f(10),cy:f(20), r:f(40) };
 
       case 'ARC':
-        return { type:'ARC', layer:props[8]||'0', cx:f(10),cy:f(20), r:f(40), sa:f(50),ea:f(51) };
+        return { type:'ARC', layer, color:entityColor, cx:f(10),cy:f(20), r:f(40), sa:f(50),ea:f(51) };
 
       case 'LWPOLYLINE': {
         const verts = this._lwVerts(sec, si);
-        return { type:'LWPOLYLINE', layer:props[8]||'0', verts, closed:(fi(70)&1)===1 };
+        return { type:'LWPOLYLINE', layer, color:entityColor, verts, closed:(fi(70)&1)===1 };
       }
 
       case 'POLYLINE':
-        return { type:'LWPOLYLINE', layer:props[8]||'0', verts:this._polyVerts(sec, si), closed:(fi(70)&1)===1 };
+        return { type:'LWPOLYLINE', layer, color:entityColor, verts:this._polyVerts(sec, si), closed:(fi(70)&1)===1 };
 
       case 'SPLINE': {
         const verts = this._splineVerts(sec, si);
-        return verts.length > 1 ? { type:'LWPOLYLINE', layer:props[8]||'0', verts, closed:false } : null;
+        return verts.length > 1 ? { type:'LWPOLYLINE', layer, color:entityColor, verts, closed:false } : null;
       }
 
       case 'INSERT': {
@@ -793,11 +877,16 @@ class CanvasEngine {
   }
 
   _renderDxf(ctx, dxfData, stroke, lineW) {
-    ctx.strokeStyle = stroke;
-    ctx.fillStyle   = stroke;
-    ctx.lineWidth   = lineW;
-    ctx.lineCap     = 'round';
-    for (const e of dxfData.entities) this._entity(ctx, e);
+    ctx.lineWidth = lineW;
+    ctx.lineCap   = 'round';
+    const layers  = dxfData.layers || {};
+    for (const e of dxfData.entities) {
+      // 우선순위: 엔티티 직접 색상 > 레이어 색상 > 기본 stroke
+      const c = e.color || layers[e.layer] || stroke;
+      ctx.strokeStyle = c;
+      ctx.fillStyle   = c;
+      this._entity(ctx, e);
+    }
   }
 
   _entity(ctx, e) {
@@ -1188,7 +1277,8 @@ class App {
   async _load(file) {
     this._status(`로딩: ${file.name}`);
     try {
-      if (file.name.toLowerCase().endsWith('.dxf')) {
+      const ext = file.name.toLowerCase().split('.').pop();
+      if (ext === 'dxf') {
         const txt = await file.text();
         const dxf = this.parser.parse(txt);
         if (dxf.entities.length === 0) throw new Error('엔티티를 찾을 수 없습니다 (빈 DXF).');
@@ -1196,6 +1286,12 @@ class App {
         this._status(`DXF 로드 완료 — ${dxf.entities.length}개 엔티티`);
         document.getElementById('fileInfo').textContent =
           `${file.name}  (${dxf.entities.length}개 엔티티)`;
+      } else if (ext === 'pdf') {
+        const img = await this._imgFromPdf(file);
+        this.engine.loadImage(img);
+        this._status(`PDF 로드 완료 — ${img.width}×${img.height} px`);
+        document.getElementById('fileInfo').textContent =
+          `${file.name}  (${img.width}×${img.height}px)`;
       } else {
         const img = await this._imgFromFile(file);
         this.engine.loadImage(img);
@@ -1205,7 +1301,7 @@ class App {
       }
 
       this._status('고해상도 캔버스 빌드 중...');
-      const hiResScale = file.name.toLowerCase().endsWith('.dxf') ? 4 : 1;
+      const hiResScale = ext === 'dxf' ? 4 : 1;
       this.hiRes = this.engine.buildHiRes(hiResScale);
       this._status(`준비 완료 — 고해상도 ${this.hiRes.canvas.width}×${this.hiRes.canvas.height}px (${hiResScale}px/unit)`);
 
@@ -1229,6 +1325,35 @@ class App {
       img.onload = () => res(img);
       img.onerror = rej;
       img.src = URL.createObjectURL(file);
+    });
+  }
+
+  async _imgFromPdf(file) {
+    if (typeof pdfjsLib === 'undefined') throw new Error('PDF.js 라이브러리를 로드하지 못했습니다.');
+    const arrayBuffer = await file.arrayBuffer();
+    const pdf = await pdfjsLib.getDocument({ data: arrayBuffer }).promise;
+
+    // 페이지가 여러 개면 선택 다이얼로그 (간단하게 prompt 사용)
+    let pageNum = 1;
+    if (pdf.numPages > 1) {
+      const input = prompt(`PDF 페이지 수: ${pdf.numPages}\n렌더링할 페이지 번호를 입력하세요 (1~${pdf.numPages}):`, '1');
+      pageNum = Math.min(Math.max(parseInt(input) || 1, 1), pdf.numPages);
+    }
+
+    const page = await pdf.getPage(pageNum);
+    // 300 DPI 상당 해상도로 렌더
+    const viewport = page.getViewport({ scale: 3.0 });
+    const canvas = document.createElement('canvas');
+    canvas.width  = viewport.width;
+    canvas.height = viewport.height;
+    const ctx = canvas.getContext('2d');
+    await page.render({ canvasContext: ctx, viewport }).promise;
+
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = canvas.toDataURL('image/png');
     });
   }
 
