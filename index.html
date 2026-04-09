@@ -1,0 +1,1975 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>정밀 센서 매칭 도구 v3</title>
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  display: flex;
+  height: 100vh;
+  background: #12151f;
+  color: #dde3f0;
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  font-size: 13px;
+  overflow: hidden;
+}
+
+/* ── Sidebar ── */
+#sidebar {
+  width: 270px;
+  min-width: 270px;
+  background: #1a1f2e;
+  border-right: 1px solid #252d42;
+  display: flex;
+  flex-direction: column;
+  padding: 14px 12px;
+  gap: 10px;
+  overflow-y: auto;
+}
+
+h1 {
+  font-size: 13px;
+  font-weight: 700;
+  color: #5bc8f5;
+  letter-spacing: 0.5px;
+  text-align: center;
+  padding-bottom: 10px;
+  border-bottom: 1px solid #252d42;
+}
+
+/* ── Step cards ── */
+.step {
+  background: #0e1220;
+  border: 1px solid #252d42;
+  border-radius: 8px;
+  padding: 11px 12px;
+  transition: border-color 0.2s;
+}
+.step.active  { border-color: #5bc8f5; background: #0c1a2a; }
+.step.done    { border-color: #4caf50; opacity: 0.8; }
+
+.step-header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 9px;
+  font-weight: 600;
+  font-size: 12px;
+}
+.badge {
+  width: 20px; height: 20px;
+  background: #5bc8f5;
+  color: #0a0e18;
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  font-size: 10px; font-weight: 800;
+  flex-shrink: 0;
+}
+.step.done .badge { background: #4caf50; }
+
+/* ── Buttons ── */
+button {
+  background: #5bc8f5;
+  color: #08111e;
+  border: none;
+  padding: 7px 12px;
+  border-radius: 5px;
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 700;
+  width: 100%;
+  margin-top: 7px;
+  transition: background 0.15s;
+}
+button:hover  { background: #82d8fb; }
+button:disabled { background: #2a3040; color: #556; cursor: not-allowed; }
+button.green  { background: #4caf50; color: #fff; }
+button.green:hover { background: #5fcf62; }
+button.danger { background: #2a0e0e; color: #ef5350; border: 1px solid #4a1a1a; }
+button.danger:hover { background: #3a1010; }
+button.danger:disabled { background: #1a1a1a; color: #333; border-color: #222; cursor: not-allowed; }
+
+input[type="file"] { display: none; }
+
+.drop-zone {
+  display: block;
+  background: #0e1220;
+  border: 2px dashed #5bc8f5;
+  border-radius: 6px;
+  padding: 14px 10px;
+  text-align: center;
+  cursor: pointer;
+  color: #5bc8f5;
+  font-size: 12px;
+  transition: background 0.15s;
+  line-height: 1.6;
+}
+.drop-zone:hover { background: #0d1c2e; }
+
+.info { background: #080d18; border-radius: 5px; padding: 7px 9px; font-size: 11px; color: #7eaac8; line-height: 1.5; margin-top: 6px; }
+
+/* ── Threshold slider ── */
+.row { display: flex; justify-content: space-between; font-size: 11px; margin-top: 7px; color: #a0b4c8; }
+input[type="range"] { width: 100%; accent-color: #5bc8f5; margin-top: 4px; }
+
+/* ── Results ── */
+.count { text-align: center; font-size: 18px; font-weight: 800; color: #5bc8f5; margin: 5px 0 3px; }
+.result-list {
+  max-height: 110px; overflow-y: auto;
+  background: #080d18; border-radius: 5px;
+  padding: 5px 7px; font-size: 10px; margin-top: 4px;
+}
+.ri { padding: 2px 0; border-bottom: 1px solid #141b28; color: #8aaec8; display: flex; align-items: center; gap: 5px; }
+.ri-dot { width: 7px; height: 7px; border-radius: 2px; flex-shrink: 0; }
+
+/* ── 결과 편집 툴바 ── */
+.edit-section { margin-top: 8px; padding-top: 8px; border-top: 1px solid #1c2a3a; }
+.edit-section-title { font-size: 10px; color: #5a7a9a; margin-bottom: 5px; text-transform: uppercase; letter-spacing: 0.5px; }
+.edit-bar { display: flex; gap: 5px; }
+.edit-btn {
+  flex: 1; margin: 0;
+  font-size: 11px; padding: 6px 4px;
+  background: #0e1a2a;
+  border: 1px solid #2a3a50;
+  color: #7eaac8;
+  border-radius: 5px;
+  cursor: pointer;
+  transition: all 0.15s;
+}
+.edit-btn:hover { background: #152030; border-color: #4a6a88; color: #aaccee; }
+.edit-btn.active-sample { background: #061e2e; border-color: #00e5ff; color: #00e5ff; font-weight: 700; box-shadow: 0 0 8px rgba(0,229,255,0.3); }
+.edit-btn.active-add    { background: #0a2a14; border-color: #4caf50; color: #4caf50; font-weight: 700; box-shadow: 0 0 8px rgba(76,175,80,0.3); }
+.edit-btn.active-del    { background: #2a0a0a; border-color: #ef5350; color: #ef5350; font-weight: 700; box-shadow: 0 0 8px rgba(239,83,80,0.3); }
+.edit-hint { font-size: 10px; color: #4a6a7a; margin-top: 5px; line-height: 1.4; min-height: 28px; }
+
+.logo { font-size: 10px; color: #2a3848; text-align: center; margin-top: auto; padding-top: 8px; }
+
+/* ── Canvas area ── */
+#viewport {
+  flex: 1;
+  position: relative;
+  background: #07090f;
+  overflow: hidden;
+}
+#mainCanvas, #overlayCanvas {
+  position: absolute; top: 0; left: 0;
+}
+#overlayCanvas { pointer-events: none; }
+
+/* ── Point mode toggle ── */
+.edit-btn.active-pts {
+  background: #1a1a0a;
+  border-color: #ffd740;
+  color: #ffd740;
+  font-weight: 700;
+  box-shadow: 0 0 8px rgba(255,215,64,0.35);
+}
+
+/* ── Status bar ── */
+#statusBar {
+  position: absolute; bottom: 0; left: 0; right: 0;
+  background: rgba(14,18,32,0.92);
+  border-top: 1px solid #1c2436;
+  padding: 4px 12px;
+  font-size: 11px;
+  color: #6a8aaa;
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+/* ── Progress overlay ── */
+#progressOverlay {
+  display: none;
+  position: absolute; inset: 0;
+  background: rgba(0,0,0,0.6);
+  align-items: center; justify-content: center;
+  flex-direction: column; gap: 12px;
+  z-index: 10;
+}
+#progressOverlay.show { display: flex; }
+.spinner {
+  width: 40px; height: 40px;
+  border: 3px solid #1c2436;
+  border-top-color: #5bc8f5;
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+@keyframes spin { to { transform: rotate(360deg); } }
+#progressMsg { color: #5bc8f5; font-size: 13px; }
+
+/* ══════════════════════════════════════════════════════
+   Template Panel (right)
+══════════════════════════════════════════════════════ */
+#tplPanel {
+  width: 200px;
+  min-width: 200px;
+  background: #1a1f2e;
+  border-left: 1px solid #252d42;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+#tplPanelHeader {
+  padding: 10px 12px 8px;
+  border-bottom: 1px solid #252d42;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-shrink: 0;
+}
+#tplPanelHeader span:first-child {
+  font-size: 12px;
+  font-weight: 700;
+  color: #5bc8f5;
+}
+#tplCount {
+  font-size: 10px;
+  background: #252d42;
+  color: #7eaac8;
+  padding: 2px 7px;
+  border-radius: 10px;
+}
+
+#tplList {
+  flex: 1;
+  overflow-y: auto;
+  padding: 8px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+#tplEmpty {
+  text-align: center;
+  color: #2a3848;
+  font-size: 11px;
+  padding: 20px 8px;
+  line-height: 1.7;
+}
+
+.tpl-item {
+  background: #0e1220;
+  border: 1px solid #252d42;
+  border-radius: 6px;
+  padding: 7px;
+  transition: border-color 0.2s, background 0.2s;
+  cursor: pointer;
+}
+.tpl-item:hover { border-color: #3a4a60; }
+.tpl-item.selected { background: #111d2e; }
+.tpl-item.selected .tpl-sel-hint {
+  display: flex;
+}
+.tpl-sel-hint {
+  display: none;
+  font-size: 9px;
+  color: #5bc8f5;
+  align-items: center;
+  gap: 3px;
+  margin-top: 4px;
+  padding-top: 4px;
+  border-top: 1px solid #1c2a3a;
+}
+.tpl-sel-hint::before { content: '▶'; font-size: 8px; }
+
+.tpl-item-header {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  margin-bottom: 5px;
+}
+.tpl-color {
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  flex-shrink: 0;
+}
+.tpl-name {
+  flex: 1;
+  background: transparent;
+  border: none;
+  color: #dde3f0;
+  font-size: 11px;
+  font-family: inherit;
+  min-width: 0;
+  padding: 1px 2px;
+}
+.tpl-name:focus {
+  outline: 1px solid #5bc8f5;
+  border-radius: 2px;
+  background: #080d18;
+}
+.tpl-del {
+  width: 18px; height: 18px;
+  background: none;
+  border: none;
+  color: #3a4a60;
+  cursor: pointer;
+  font-size: 12px;
+  padding: 0; margin: 0;
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 3px;
+  flex-shrink: 0;
+  line-height: 1;
+  width: auto;
+  margin-top: 0;
+}
+.tpl-del:hover { color: #ef5350; background: rgba(239,83,80,0.15); }
+
+.tpl-thumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  align-items: flex-end;
+  margin-bottom: 4px;
+  min-height: 28px;
+}
+.tpl-thumb {
+  max-height: 48px;
+  max-width: 54px;
+  background: #080d18;
+  border: 1px solid #1c2a3a;
+  border-radius: 2px;
+  image-rendering: pixelated;
+  display: block;
+}
+.tpl-add-sample {
+  width: 26px !important; height: 26px;
+  background: #0a1220;
+  border: 1px dashed #3a4a60 !important;
+  color: #5bc8f5;
+  font-size: 16px;
+  border-radius: 3px;
+  cursor: pointer;
+  padding: 0; margin: 0 !important;
+  display: flex; align-items: center; justify-content: center;
+  flex-shrink: 0;
+  transition: all 0.15s;
+  line-height: 1;
+}
+.tpl-add-sample:hover { border-color: #5bc8f5 !important; background: #0d1a2a; }
+.tpl-add-sample.active { border-style: solid !important; font-weight: 900; }
+.tpl-meta { font-size: 9px; color: #4a6a7a; line-height: 1.4; }
+.tpl-hits {
+  font-size: 10px;
+  color: #7eaac8;
+  margin-top: 2px;
+  font-weight: 600;
+}
+.tpl-hits.has-hits { color: #4caf50; }
+.tpl-hits.no-hits  { color: #ef5350; }
+
+#tplPanelFooter {
+  padding: 8px;
+  border-top: 1px solid #252d42;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex-shrink: 0;
+}
+#tplPanelFooter button { margin-top: 0; }
+</style>
+</head>
+<body>
+
+<!-- ══════════════ SIDEBAR ══════════════ -->
+<aside id="sidebar">
+  <h1>⚙ 정밀 센서 매칭 도구</h1>
+
+  <!-- STEP 1 -->
+  <div class="step active" id="step1">
+    <div class="step-header"><span class="badge">1</span>파일 로드</div>
+    <label class="drop-zone" for="fileInput">
+      📂 DXF 또는 이미지 선택<br>
+      <small style="opacity:.6">.dxf · .png · .jpg · .bmp · .tif</small>
+    </label>
+    <input type="file" id="fileInput" accept=".dxf,.png,.jpg,.jpeg,.bmp,.tif,.tiff">
+    <div class="info" id="fileInfo">파일을 선택하면 화면에 자동 핏됩니다.</div>
+    <button id="fitBtn" disabled>화면 맞춤 (F)</button>
+  </div>
+
+  <!-- STEP 2 -->
+  <div class="step" id="step2">
+    <div class="step-header"><span class="badge">2</span>센서 템플릿 등록</div>
+    <p class="info" style="margin-bottom:6px">드래그 = 팬 &nbsp;·&nbsp; 휠 = 줌<br>모드 켠 뒤 드래그할 때마다 오른쪽에 추가됩니다</p>
+    <button class="edit-btn" id="sampleModeBtn" disabled>✏ 샘플 지정 모드</button>
+    <div class="info" id="sampleInfo" style="margin-top:5px">대기 중...</div>
+  </div>
+
+  <!-- STEP 3 -->
+  <div class="step" id="step3">
+    <div class="step-header"><span class="badge">3</span>매칭 실행 &amp; 결과</div>
+    <button id="batchMatchBtn" disabled>🔍 모든 템플릿 찾기</button>
+    <div class="row" style="margin-top:8px">
+      <span>유사도 임계값</span>
+      <span id="threshLabel">0.75</span>
+    </div>
+    <input type="range" id="threshSlider" min="30" max="99" value="75">
+    <div class="count" id="matchCount">— 없음 —</div>
+    <div class="result-list" id="resultList"></div>
+
+    <!-- 결과 편집 툴바 (DONE 상태에서만 표시) -->
+    <div class="edit-section" id="editTools" style="display:none">
+      <div class="edit-section-title">결과 수동 편집</div>
+      <div class="edit-bar">
+        <button class="edit-btn" id="addModeBtn">＋ 수동 추가</button>
+        <button class="edit-btn" id="delModeBtn">✂ 범위 삭제</button>
+      </div>
+      <div class="edit-hint" id="editHint">캔버스를 드래그해 편집하세요</div>
+      <div class="edit-bar" style="margin-top:6px">
+        <button class="edit-btn" id="pointsBtn">📍 포인트 표시</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- STEP 4 -->
+  <div class="step" id="step4">
+    <div class="step-header"><span class="badge">4</span>좌표 추출</div>
+    <button class="green" id="csvBtn" disabled>⬇ CSV 내보내기</button>
+    <button class="green" id="jsonBtn" disabled style="margin-top:5px">⬇ JSON 내보내기</button>
+  </div>
+
+  <div class="logo">Precision Sensor Matcher v3.0 — NCC Engine</div>
+</aside>
+
+<!-- ══════════════ VIEWPORT ══════════════ -->
+<main id="viewport">
+  <canvas id="mainCanvas"></canvas>
+  <canvas id="overlayCanvas"></canvas>
+  <div id="statusBar">
+    <span id="statusMsg">대기 중 — 파일을 로드하세요</span>
+    <span id="statusMode" style="color:#00e5ff;font-weight:700"></span>
+    <span id="statusCoord">X: — &nbsp; Y: —</span>
+    <span id="statusZoom">줌: —</span>
+  </div>
+  <div id="progressOverlay">
+    <div class="spinner"></div>
+    <div id="progressMsg">매칭 중...</div>
+  </div>
+</main>
+
+<!-- ══════════════ TEMPLATE PANEL ══════════════ -->
+<aside id="tplPanel">
+  <div id="tplPanelHeader">
+    <span>템플릿 목록</span>
+    <span id="tplCount">0개</span>
+  </div>
+  <div id="tplList">
+    <div id="tplEmpty">샘플 지정 모드에서<br>드래그하면<br>여기에 추가됩니다</div>
+  </div>
+  <div id="tplPanelFooter">
+    <button class="danger" id="clearAllTplBtn" disabled>전체 초기화</button>
+  </div>
+</aside>
+
+<script>
+'use strict';
+
+/* ══════════════════════════════════════════════════════
+   MODULE: DxfParser
+   DXF 파일 → 엔티티 배열 (mm 좌표계)
+══════════════════════════════════════════════════════ */
+class DxfParser {
+  parse(text) {
+    const pairs = this._tokenize(text);
+    const header = this._parseHeader(pairs);
+    const blocks  = this._parseBlocks(pairs);
+    const entities = this._parseEntities(pairs, blocks);
+    const scale = this._insunitsToMm(header.insunits);
+    if (scale !== 1) this._scaleEntities(entities, scale);
+    return { header, entities };
+  }
+
+  _tokenize(text) {
+    const lines = text.split(/\r?\n/);
+    const out = [];
+    for (let i = 0; i + 1 < lines.length; i += 2) {
+      const code = parseInt(lines[i].trim(), 10);
+      if (!isNaN(code)) out.push({ c: code, v: lines[i + 1].trim() });
+    }
+    return out;
+  }
+
+  _section(pairs, name) {
+    const out = [];
+    let inside = false;
+    for (let i = 0; i < pairs.length; i++) {
+      if (!inside) {
+        if (pairs[i].c === 0 && pairs[i].v === 'SECTION' && pairs[i + 1]?.v === name) { inside = true; }
+      } else {
+        if (pairs[i].c === 0 && pairs[i].v === 'ENDSEC') break;
+        out.push({ ...pairs[i], i });
+      }
+    }
+    return out;
+  }
+
+  _parseHeader(pairs) {
+    const h = { insunits: 4, extmin: { x: 0, y: 0 }, extmax: { x: 0, y: 0 } };
+    const sec = this._section(pairs, 'HEADER');
+    let cur = null;
+    for (const { c, v } of sec) {
+      if (c === 9)  { cur = v; continue; }
+      if (cur === '$INSUNITS' && c === 70) h.insunits = +v;
+      if (cur === '$EXTMIN') { if (c === 10) h.extmin.x = +v; if (c === 20) h.extmin.y = +v; }
+      if (cur === '$EXTMAX') { if (c === 10) h.extmax.x = +v; if (c === 20) h.extmax.y = +v; }
+    }
+    return h;
+  }
+
+  _insunitsToMm(u) {
+    return { 0:1, 1:25.4, 2:304.8, 3:1609344, 4:1, 5:10, 6:1000, 7:1e6, 8:1e9 }[u] ?? 1;
+  }
+
+  _parseBlocks(pairs) {
+    const blocks = {};
+    const sec = this._section(pairs, 'BLOCKS');
+    let cur = null;
+    let i = 0;
+    while (i < sec.length) {
+      const { c, v } = sec[i];
+      if (c === 0 && v === 'BLOCK') {
+        let name = `_b${i}`;
+        for (let j = i + 1; j < sec.length && sec[j].c !== 0; j++) {
+          if (sec[j].c === 2) { name = sec[j].v; break; }
+        }
+        cur = { name, entities: [] };
+        blocks[name] = cur;
+      } else if (c === 0 && v === 'ENDBLK') {
+        cur = null;
+      } else if (c === 0 && cur) {
+        const ent = this._oneEntity(sec, i, {});
+        if (ent) (Array.isArray(ent) ? ent : [ent]).forEach(e => cur.entities.push(e));
+      }
+      i++;
+    }
+    return blocks;
+  }
+
+  _parseEntities(pairs, blocks) {
+    const sec = this._section(pairs, 'ENTITIES');
+    const out = [];
+    for (let i = 0; i < sec.length; i++) {
+      if (sec[i].c === 0) {
+        const ent = this._oneEntity(sec, i, blocks);
+        if (ent) (Array.isArray(ent) ? ent : [ent]).forEach(e => out.push(e));
+      }
+    }
+    return out;
+  }
+
+  _oneEntity(sec, si, blocks) {
+    const type = sec[si].v;
+    const props = {};
+    let i = si + 1;
+    while (i < sec.length && sec[i].c !== 0) {
+      const { c, v } = sec[i];
+      if (!(c in props)) props[c] = v;
+      i++;
+    }
+    const f = k => parseFloat(props[k] ?? 0);
+    const fi = k => parseInt(props[k] ?? 0, 10);
+
+    switch (type) {
+      case 'LINE':
+        return { type:'LINE', layer:props[8]||'0', x1:f(10),y1:f(20), x2:f(11),y2:f(21) };
+
+      case 'CIRCLE':
+        return { type:'CIRCLE', layer:props[8]||'0', cx:f(10),cy:f(20), r:f(40) };
+
+      case 'ARC':
+        return { type:'ARC', layer:props[8]||'0', cx:f(10),cy:f(20), r:f(40), sa:f(50),ea:f(51) };
+
+      case 'LWPOLYLINE': {
+        const verts = this._lwVerts(sec, si);
+        return { type:'LWPOLYLINE', layer:props[8]||'0', verts, closed:(fi(70)&1)===1 };
+      }
+
+      case 'POLYLINE':
+        return { type:'LWPOLYLINE', layer:props[8]||'0', verts:this._polyVerts(sec, si), closed:(fi(70)&1)===1 };
+
+      case 'SPLINE': {
+        const verts = this._splineVerts(sec, si);
+        return verts.length > 1 ? { type:'LWPOLYLINE', layer:props[8]||'0', verts, closed:false } : null;
+      }
+
+      case 'INSERT': {
+        const bname = props[2] || '';
+        if (!blocks[bname]) return null;
+        const tx = f(10), ty = f(20);
+        const sx = f(41)||1, sy = f(42)||1;
+        const rot = f(50) * Math.PI / 180;
+        return blocks[bname].entities.map(e => this._transform(e, tx, ty, sx, sy, rot));
+      }
+
+      default: return null;
+    }
+  }
+
+  _lwVerts(sec, si) {
+    const verts = [];
+    let x = null, y = null;
+    for (let i = si + 1; i < sec.length && sec[i].c !== 0; i++) {
+      const { c, v } = sec[i];
+      if (c === 10) { if (x !== null && y !== null) verts.push({x, y}); x = +v; y = null; }
+      if (c === 20) y = +v;
+    }
+    if (x !== null && y !== null) verts.push({x, y});
+    return verts;
+  }
+
+  _polyVerts(sec, si) {
+    const verts = [];
+    for (let i = si + 1; i < sec.length; i++) {
+      if (sec[i].c === 0 && sec[i].v === 'SEQEND') break;
+      if (sec[i].c === 0 && sec[i].v === 'VERTEX') {
+        let x = 0, y = 0;
+        for (let j = i + 1; j < sec.length && sec[j].c !== 0; j++) {
+          if (sec[j].c === 10) x = +sec[j].v;
+          if (sec[j].c === 20) y = +sec[j].v;
+        }
+        verts.push({x, y});
+      }
+    }
+    return verts;
+  }
+
+  _splineVerts(sec, si) {
+    const verts = [];
+    let x = null;
+    for (let i = si + 1; i < sec.length && sec[i].c !== 0; i++) {
+      const { c, v } = sec[i];
+      if (c === 10) x = +v;
+      if (c === 20 && x !== null) { verts.push({x, y: +v}); x = null; }
+    }
+    return verts;
+  }
+
+  _transform(ent, tx, ty, sx, sy, rot) {
+    const cos = Math.cos(rot), sin = Math.sin(rot);
+    const tp = (x, y) => ({
+      x: tx + x * sx * cos - y * sy * sin,
+      y: ty + x * sx * sin + y * sy * cos
+    });
+    switch (ent.type) {
+      case 'LINE': { const a=tp(ent.x1,ent.y1),b=tp(ent.x2,ent.y2); return {...ent,x1:a.x,y1:a.y,x2:b.x,y2:b.y}; }
+      case 'CIRCLE': case 'ARC': { const c=tp(ent.cx,ent.cy); return {...ent,cx:c.x,cy:c.y,r:ent.r*Math.max(sx,sy)}; }
+      case 'LWPOLYLINE': return {...ent, verts: ent.verts.map(v => tp(v.x,v.y))};
+      default: return ent;
+    }
+  }
+
+  _scaleEntities(ents, s) {
+    for (const e of ents) {
+      switch (e.type) {
+        case 'LINE':   e.x1*=s; e.y1*=s; e.x2*=s; e.y2*=s; break;
+        case 'CIRCLE': case 'ARC': e.cx*=s; e.cy*=s; e.r*=s; break;
+        case 'LWPOLYLINE': e.verts.forEach(v=>{v.x*=s; v.y*=s;}); break;
+      }
+    }
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════
+   MODULE: CanvasEngine
+   뷰포트 (팬/줌), DXF/이미지 렌더링, 고해상도 가상 캔버스 생성
+   좌표계: 월드(mm) Y-up ↔ 스크린 Y-down
+══════════════════════════════════════════════════════ */
+class CanvasEngine {
+  constructor(canvas) {
+    this.canvas = canvas;
+    this.ctx    = canvas.getContext('2d');
+    this.scale  = 1;       // screen px per world mm
+    this.ox     = 0;       // world origin → screen X
+    this.oy     = 0;       // world origin → screen Y
+    this.content = null;   // { type:'dxf'|'image', data, bbox }
+    this.afterRender = null;
+    this._initResize();
+  }
+
+  get W() { return this.canvas.width; }
+  get H() { return this.canvas.height; }
+
+  // World mm → Screen px  (Y-flip)
+  w2s(wx, wy) { return { x: wx * this.scale + this.ox, y: -wy * this.scale + this.oy }; }
+  // Screen px → World mm
+  s2w(sx, sy) { return { x: (sx - this.ox) / this.scale, y: -((sy - this.oy) / this.scale) }; }
+
+  _initResize() {
+    const ro = new ResizeObserver(() => { this._resize(); });
+    ro.observe(this.canvas.parentElement);
+    this._resize();
+  }
+
+  _resize() {
+    const el = this.canvas.parentElement;
+    this.canvas.width  = el.clientWidth;
+    this.canvas.height = el.clientHeight;
+    this.render();
+  }
+
+  // ── Load ────────────────────────────────────────────
+  loadDxf(dxfData) {
+    const bbox = this._dxfBbox(dxfData);
+    this.content = { type:'dxf', data:dxfData, bbox };
+    this.zoomExtents();
+  }
+
+  loadImage(img) {
+    this.content = { type:'image', data:img, bbox:{ minX:0, minY:0, maxX:img.width, maxY:img.height } };
+    this.zoomExtents();
+  }
+
+  _dxfBbox(dxfData) {
+    const { header, entities } = dxfData;
+    const ex = header.extmax.x - header.extmin.x;
+    const ey = header.extmax.y - header.extmin.y;
+    if (ex > 0 && ey > 0) return { minX:header.extmin.x, minY:header.extmin.y, maxX:header.extmax.x, maxY:header.extmax.y };
+
+    let mnX=Infinity,mnY=Infinity,mxX=-Infinity,mxY=-Infinity;
+    const exp = (x,y) => { if(x<mnX)mnX=x; if(x>mxX)mxX=x; if(y<mnY)mnY=y; if(y>mxY)mxY=y; };
+    for (const e of entities) {
+      switch (e.type) {
+        case 'LINE':   exp(e.x1,e.y1); exp(e.x2,e.y2); break;
+        case 'CIRCLE': case 'ARC': exp(e.cx-e.r,e.cy-e.r); exp(e.cx+e.r,e.cy+e.r); break;
+        case 'LWPOLYLINE': e.verts.forEach(v=>exp(v.x,v.y)); break;
+      }
+    }
+    if (!isFinite(mnX)) return {minX:0,minY:0,maxX:420,maxY:297};
+    const pad = Math.max(mxX-mnX, mxY-mnY) * 0.02;
+    return { minX:mnX-pad, minY:mnY-pad, maxX:mxX+pad, maxY:mxY+pad };
+  }
+
+  // ── Viewport ─────────────────────────────────────────
+  zoomExtents(padding = 0.88) {
+    if (!this.content) return;
+    const { bbox } = this.content;
+    const bw = bbox.maxX - bbox.minX, bh = bbox.maxY - bbox.minY;
+    if (bw <= 0 || bh <= 0) return;
+    this.scale = Math.min(this.W * padding / bw, this.H * padding / bh);
+    const cx = (bbox.minX + bbox.maxX) / 2, cy = (bbox.minY + bbox.maxY) / 2;
+    this.ox = this.W / 2 - cx * this.scale;
+    this.oy = this.H / 2 + cy * this.scale;
+    this.render();
+  }
+
+  zoom(factor, cx, cy) {
+    const wx = (cx - this.ox) / this.scale, wy = -((cy - this.oy) / this.scale);
+    this.scale = Math.max(0.001, Math.min(this.scale * factor, 100000));
+    this.ox = cx - wx * this.scale;
+    this.oy = cy + wy * this.scale;
+    this.render();
+  }
+
+  pan(dx, dy) { this.ox += dx; this.oy += dy; this.render(); }
+
+  // ── Render (main canvas) ─────────────────────────────
+  render() {
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.W, this.H);
+    ctx.fillStyle = '#07090f';
+    ctx.fillRect(0, 0, this.W, this.H);
+
+    if (!this.content) {
+      ctx.fillStyle = '#2a3a4a';
+      ctx.font = '15px Segoe UI';
+      ctx.textAlign = 'center';
+      ctx.fillText('파일을 로드하세요', this.W / 2, this.H / 2);
+      return;
+    }
+
+    ctx.save();
+    if (this.content.type === 'dxf') this._renderDxf(ctx, this.content.data, '#c8d8f0', 1);
+    else                              this._renderImg(ctx, this.content.data);
+    ctx.restore();
+
+    if (this.afterRender) this.afterRender();
+  }
+
+  _renderDxf(ctx, dxfData, stroke, lineW) {
+    ctx.strokeStyle = stroke;
+    ctx.fillStyle   = stroke;
+    ctx.lineWidth   = lineW;
+    ctx.lineCap     = 'round';
+    for (const e of dxfData.entities) this._entity(ctx, e);
+  }
+
+  _entity(ctx, e) {
+    switch (e.type) {
+      case 'LINE': {
+        const a = this.w2s(e.x1, e.y1), b = this.w2s(e.x2, e.y2);
+        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        break;
+      }
+      case 'CIRCLE': {
+        const c = this.w2s(e.cx, e.cy);
+        ctx.beginPath(); ctx.arc(c.x, c.y, e.r * this.scale, 0, Math.PI * 2); ctx.stroke();
+        break;
+      }
+      case 'ARC': {
+        const c  = this.w2s(e.cx, e.cy);
+        const sa = -e.sa * Math.PI / 180;
+        const ea = -e.ea * Math.PI / 180;
+        ctx.beginPath(); ctx.arc(c.x, c.y, e.r * this.scale, sa, ea, true); ctx.stroke();
+        break;
+      }
+      case 'LWPOLYLINE': {
+        if (e.verts.length < 2) break;
+        ctx.beginPath();
+        const f = this.w2s(e.verts[0].x, e.verts[0].y);
+        ctx.moveTo(f.x, f.y);
+        for (let i = 1; i < e.verts.length; i++) {
+          const p = this.w2s(e.verts[i].x, e.verts[i].y);
+          ctx.lineTo(p.x, p.y);
+        }
+        if (e.closed) ctx.closePath();
+        ctx.stroke();
+        break;
+      }
+    }
+  }
+
+  _renderImg(ctx, img) {
+    const tl = this.w2s(0, img.height), br = this.w2s(img.width, 0);
+    ctx.drawImage(img, tl.x, tl.y, br.x - tl.x, br.y - tl.y);
+  }
+
+  // ── High-Resolution Virtual Canvas ──────────────────
+  buildHiRes(resolution = 4) {
+    if (!this.content) return null;
+    const { bbox } = this.content;
+    const bw = bbox.maxX - bbox.minX, bh = bbox.maxY - bbox.minY;
+    if (bw <= 0 || bh <= 0) return null;
+
+    const maxPx = 6000;
+    const actualRes = Math.min(resolution, maxPx / bw, maxPx / bh);
+    const W = Math.ceil(bw * actualRes);
+    const H = Math.ceil(bh * actualRes);
+
+    const off = document.createElement('canvas');
+    off.width = W; off.height = H;
+    const ctx = off.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, W, H);
+
+    const savedScale = this.scale, savedOx = this.ox, savedOy = this.oy;
+    this.scale = actualRes;
+    this.ox    = -bbox.minX * actualRes;
+    this.oy    =  bbox.maxY * actualRes;
+
+    ctx.strokeStyle = '#000000';
+    ctx.fillStyle   = '#000000';
+    ctx.lineWidth   = 1;
+    ctx.lineCap     = 'round';
+
+    if (this.content.type === 'dxf') {
+      for (const e of this.content.data.entities) this._entity(ctx, e);
+    } else {
+      this._renderImg(ctx, this.content.data);
+    }
+
+    this.scale = savedScale; this.ox = savedOx; this.oy = savedOy;
+
+    return { canvas: off, res: actualRes, bbox };
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════
+   MODULE: Matcher
+   NCC (Normalized Cross-Correlation) 템플릿 매칭
+   - Integral Image로 O(1) 윈도우 통계
+   - 평균값 프리필터로 불필요한 위치 건너뜀
+   - NMS(Non-Maximum Suppression)로 중복 제거
+══════════════════════════════════════════════════════ */
+class Matcher {
+  /**
+   * @param {ImageData} srcData  - 고해상도 소스
+   * @param {ImageData} tplData  - 템플릿
+   * @param {number}    thresh   - NCC 임계값 [0,1]
+   * @param {Function}  onProgress (pct:number, msg:string) 진행 콜백 (선택)
+   * @returns {Promise<Array<{x,y,score}>>} 히트 목록 (소스 픽셀 좌표)
+   */
+  async run(srcData, tplData, thresh = 0.75, onProgress = null) {
+    const sw = srcData.width,  sh = srcData.height;
+    const tw = tplData.width,  th = tplData.height;
+    if (tw > sw || th > sh || tw < 2 || th < 2) return [];
+
+    const src = this._gray(srcData);
+    const tpl = this._gray(tplData);
+    const N   = tw * th;
+
+    // 템플릿 통계
+    let tSum = 0;
+    for (let i = 0; i < N; i++) tSum += tpl[i];
+    const tMean = tSum / N;
+    let tVar = 0;
+    for (let i = 0; i < N; i++) { const d = tpl[i] - tMean; tVar += d * d; }
+    const tStd = Math.sqrt(tVar / N);
+    if (tStd < 1e-6) return [];
+
+    const tZM = new Float32Array(N);
+    for (let i = 0; i < N; i++) tZM[i] = tpl[i] - tMean;
+
+    // Integral Image 구축
+    const W1 = sw + 1;
+    const II  = new Float64Array(W1 * (sh + 1));
+    const II2 = new Float64Array(W1 * (sh + 1));
+    for (let y = 0; y < sh; y++) {
+      for (let x = 0; x < sw; x++) {
+        const v = src[y * sw + x];
+        const i = (y + 1) * W1 + (x + 1);
+        II[i]  = v     + II[y * W1 + x + 1] + II[(y + 1) * W1 + x] - II[y * W1 + x];
+        II2[i] = v * v + II2[y * W1 + x + 1] + II2[(y + 1) * W1 + x] - II2[y * W1 + x];
+      }
+    }
+
+    const qi = (arr, x, y, w, h) => {
+      const r = y + h, c = x + w;
+      return arr[r * W1 + c] - arr[y * W1 + c] - arr[r * W1 + x] + arr[y * W1 + x];
+    };
+
+    // 평균값 프리필터
+    const preFiltD = (1 - thresh) * 1.5 * 255;
+    const hits = [];
+    const totalRows = sh - th + 1;
+
+    // 50ms마다 UI에 제어를 돌려줘 프리징 방지
+    let lastYield = performance.now();
+
+    for (let y = 0; y <= sh - th; y++) {
+      // 50ms 경과할 때마다 yield
+      if (performance.now() - lastYield > 50) {
+        const pct = Math.round(y / totalRows * 100);
+        onProgress?.(pct, `매칭 중... ${pct}%  (${hits.length}개 후보)`);
+        await new Promise(r => setTimeout(r, 0));
+        lastYield = performance.now();
+      }
+
+      for (let x = 0; x <= sw - tw; x++) {
+        const wSum  = qi(II,  x, y, tw, th);
+        const wMean = wSum / N;
+        if (Math.abs(wMean - tMean) > preFiltD) continue;
+
+        const wSum2 = qi(II2, x, y, tw, th);
+        const wVar  = wSum2 / N - wMean * wMean;
+        const wStd  = Math.sqrt(Math.max(wVar, 0));
+        if (wStd < 1e-6) continue;
+
+        let cc = 0;
+        for (let j = 0; j < th; j++) {
+          const srcOff = (y + j) * sw + x;
+          const tplOff = j * tw;
+          for (let i = 0; i < tw; i++) {
+            cc += tZM[tplOff + i] * (src[srcOff + i] - wMean);
+          }
+        }
+
+        const ncc = cc / (N * wStd * tStd);
+        if (ncc >= thresh) hits.push({ x, y, score: ncc });
+      }
+    }
+
+    return this._nms(hits, tw, th);
+  }
+
+  _gray(imgData) {
+    const { data, width, height } = imgData;
+    const g = new Float32Array(width * height);
+    for (let i = 0; i < g.length; i++) {
+      const p = i * 4;
+      g[i] = 0.299 * data[p] + 0.587 * data[p + 1] + 0.114 * data[p + 2];
+    }
+    return g;
+  }
+
+  _nms(hits, tw, th) {
+    hits.sort((a, b) => b.score - a.score);
+    const kept = [];
+    const used = new Set();
+    for (const h of hits) {
+      const gx = Math.floor(h.x / (tw * 0.6));
+      const gy = Math.floor(h.y / (th * 0.6));
+      const key = `${gx},${gy}`;
+      if (!used.has(key)) {
+        kept.push(h);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            used.add(`${gx + dx},${gy + dy}`);
+      }
+    }
+    return kept;
+  }
+}
+
+
+/* ══════════════════════════════════════════════════════
+   MODULE: App
+   UI 상태 기계, 이벤트 관리, 데이터 흐름 조율
+══════════════════════════════════════════════════════ */
+class App {
+  // 템플릿 색상 팔레트 (최대 10색 순환)
+  static TPL_COLORS = [
+    '#ef5350','#42a5f5','#66bb6a','#ffa726',
+    '#ab47bc','#26c6da','#ff7043','#ec407a',
+    '#d4e157','#78909c'
+  ];
+
+  constructor() {
+    this.engine  = new CanvasEngine(document.getElementById('mainCanvas'));
+    this.matcher = new Matcher();
+    this.parser  = new DxfParser();
+
+    this.overlayCv  = document.getElementById('overlayCanvas');
+    this.overlayCtx = this.overlayCv.getContext('2d');
+
+    this.state       = 'IDLE';
+    this.hiRes       = null;
+    this.templates   = [];        // 등록된 템플릿 배열
+    this.nextTplId   = 1;
+    this.allHits     = [];        // 매칭 결과 (templateId 포함) + 수동 추가
+    this.threshold   = 0.75;
+    this.canvasMode  = null;      // null(팬) | 'sample' | 'add' | 'delete'
+    this.activeTplId   = null;    // 수동 추가 시 사용할 활성 템플릿 ID
+    this.sampleTargetId = null;   // 샘플 추가 대상 템플릿 ID (null=새 템플릿 생성)
+    this.pointMode     = false;   // 포인트 마킹 표시 토글
+
+    this.engine.afterRender = () => this._redrawOverlay();
+    this._syncOverlay();
+    this._bindEvents();
+    this._updateUI();
+    this._renderTemplatePanel();
+  }
+
+  _syncOverlay() {
+    const ro = new ResizeObserver(() => {
+      this.overlayCv.width  = this.overlayCv.parentElement.clientWidth;
+      this.overlayCv.height = this.overlayCv.parentElement.clientHeight;
+      this._redrawOverlay();
+    });
+    ro.observe(this.overlayCv.parentElement);
+    this.overlayCv.width  = this.overlayCv.parentElement.clientWidth  || 800;
+    this.overlayCv.height = this.overlayCv.parentElement.clientHeight || 600;
+  }
+
+  _bindEvents() {
+    document.getElementById('fileInput').addEventListener('change', e => {
+      if (e.target.files[0]) this._load(e.target.files[0]);
+    });
+
+    document.getElementById('fitBtn').addEventListener('click', () => this.engine.zoomExtents());
+    document.addEventListener('keydown', e => { if (e.key === 'f' || e.key === 'F') this.engine.zoomExtents(); });
+
+    const cv = this.engine.canvas;
+    let dragMode  = null;   // 'pan' | 'sample' | 'add' | 'delete'
+    let dragStart = null;
+
+    const getCanvasXY = e => {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+
+    // 현재 모드에 맞는 커서 반환
+    const modeCursor = () => ({
+      sample: 'crosshair',
+      add:    'cell',
+      delete: 'crosshair',
+    }[this.canvasMode] ?? 'grab');
+
+    cv.addEventListener('mousedown', e => {
+      if (e.button === 1) {
+        dragMode = 'pan';
+        dragStart = { x: e.clientX, y: e.clientY };
+        cv.style.cursor = 'grabbing';
+      } else if (e.button === 0) {
+        if (this.canvasMode === 'sample' && ['LOADED','SAMPLED','DONE'].includes(this.state)) {
+          dragMode = 'sample';
+          dragStart = getCanvasXY(e);
+        } else if (this.canvasMode === 'add' && this.state === 'DONE') {
+          dragMode = 'add';
+          dragStart = getCanvasXY(e);
+        } else if (this.canvasMode === 'delete' && this.state === 'DONE') {
+          dragMode = 'delete';
+          dragStart = getCanvasXY(e);
+        } else {
+          dragMode = 'pan';
+          dragStart = { x: e.clientX, y: e.clientY };
+          cv.style.cursor = 'grabbing';
+        }
+      }
+      e.preventDefault();
+    });
+
+    cv.addEventListener('mousemove', e => {
+      const { x: sx, y: sy } = getCanvasXY(e);
+      const wc = this.engine.s2w(sx, sy);
+      document.getElementById('statusCoord').innerHTML =
+        `X: ${wc.x.toFixed(2)} &nbsp; Y: ${wc.y.toFixed(2)} mm`;
+      document.getElementById('statusZoom').textContent =
+        `줌: ${this.engine.scale.toFixed(3)} px/mm`;
+
+      if (dragMode === 'pan' && dragStart) {
+        this.engine.pan(e.clientX - dragStart.x, e.clientY - dragStart.y);
+        dragStart = { x: e.clientX, y: e.clientY };
+      } else if (dragMode === 'sample' && dragStart) {
+        this._drawDragRect(dragStart, { x: sx, y: sy }, 'sample');
+      } else if (dragMode === 'add' && dragStart) {
+        this._drawDragRect(dragStart, { x: sx, y: sy }, 'add');
+      } else if (dragMode === 'delete' && dragStart) {
+        this._drawDragRect(dragStart, { x: sx, y: sy }, 'delete');
+      }
+    });
+
+    cv.addEventListener('mouseup', e => {
+      const end = getCanvasXY(e);
+      if (dragMode === 'sample' && dragStart) {
+        this._addTemplate(dragStart, end);
+      } else if (dragMode === 'add' && dragStart) {
+        this._addHit(dragStart, end);
+      } else if (dragMode === 'delete' && dragStart) {
+        this._deleteHits(dragStart, end);
+      }
+      dragMode = null; dragStart = null;
+      cv.style.cursor = modeCursor();
+    });
+
+    cv.addEventListener('mouseleave', () => {
+      dragMode = null; dragStart = null;
+    });
+
+    cv.addEventListener('mouseenter', () => {
+      cv.style.cursor = modeCursor();
+    });
+
+    // ── 모드 버튼들 ───────────────────────────────────────
+    const setMode = mode => {
+      this.canvasMode = this.canvasMode === mode ? null : mode;
+      cv.style.cursor = modeCursor();
+      this._syncModeUI();
+    };
+
+    document.getElementById('sampleModeBtn').addEventListener('click', () => setMode('sample'));
+    document.getElementById('addModeBtn').addEventListener('click',    () => setMode('add'));
+    document.getElementById('delModeBtn').addEventListener('click',    () => setMode('delete'));
+
+    cv.addEventListener('wheel', e => {
+      e.preventDefault();
+      const r = cv.getBoundingClientRect();
+      this.engine.zoom(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - r.left, e.clientY - r.top);
+    }, { passive: false });
+
+    document.getElementById('batchMatchBtn').addEventListener('click',  () => this._runBatchMatch());
+    document.getElementById('clearAllTplBtn').addEventListener('click', () => this._clearAllTemplates());
+    document.getElementById('pointsBtn').addEventListener('click', () => {
+      this.pointMode = !this.pointMode;
+      document.getElementById('pointsBtn').className =
+        'edit-btn' + (this.pointMode ? ' active-pts' : '');
+      document.getElementById('pointsBtn').textContent =
+        this.pointMode ? '📍 포인트 표시 중 (클릭으로 해제)' : '📍 포인트 표시';
+      this._redrawOverlay();
+    });
+
+    document.getElementById('threshSlider').addEventListener('input', e => {
+      this.threshold = +e.target.value / 100;
+      document.getElementById('threshLabel').textContent = this.threshold.toFixed(2);
+      this._redrawOverlay();
+      this._updateResults();
+    });
+    document.getElementById('csvBtn').addEventListener('click',  () => this._exportCsv());
+    document.getElementById('jsonBtn').addEventListener('click', () => this._exportJson());
+  }
+
+  async _load(file) {
+    this._status(`로딩: ${file.name}`);
+    try {
+      if (file.name.toLowerCase().endsWith('.dxf')) {
+        const txt = await file.text();
+        const dxf = this.parser.parse(txt);
+        if (dxf.entities.length === 0) throw new Error('엔티티를 찾을 수 없습니다 (빈 DXF).');
+        this.engine.loadDxf(dxf);
+        this._status(`DXF 로드 완료 — ${dxf.entities.length}개 엔티티`);
+        document.getElementById('fileInfo').textContent =
+          `${file.name}  (${dxf.entities.length}개 엔티티)`;
+      } else {
+        const img = await this._imgFromFile(file);
+        this.engine.loadImage(img);
+        this._status(`이미지 로드 완료 — ${img.width}×${img.height} px`);
+        document.getElementById('fileInfo').textContent =
+          `${file.name}  (${img.width}×${img.height}px)`;
+      }
+
+      this._status('고해상도 캔버스 빌드 중...');
+      const hiResScale = file.name.toLowerCase().endsWith('.dxf') ? 4 : 1;
+      this.hiRes = this.engine.buildHiRes(hiResScale);
+      this._status(`준비 완료 — 고해상도 ${this.hiRes.canvas.width}×${this.hiRes.canvas.height}px (${hiResScale}px/unit)`);
+
+      // 새 파일 로드 시 기존 템플릿/결과 초기화
+      this.templates = [];
+      this.allHits   = [];
+      this.nextTplId = 1;
+      this.state = 'LOADED';
+      this._updateUI();
+      this._renderTemplatePanel();
+      this._updateResults();
+    } catch (err) {
+      this._status(`오류: ${err.message}`);
+      console.error(err);
+    }
+  }
+
+  _imgFromFile(file) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => res(img);
+      img.onerror = rej;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  // 드래그 중 임시 사각형 그리기 (type: 'sample'|'add'|'delete')
+  _drawDragRect(a, b, type) {
+    this._redrawOverlay();
+    const ctx = this.overlayCtx;
+    const x = Math.min(a.x, b.x), y = Math.min(a.y, b.y);
+    const w = Math.abs(b.x - a.x), h = Math.abs(b.y - a.y);
+
+    // sample 드래그 색상: 추가 대상 템플릿 색 or 다음 신규 색
+    let sampleColor = '#00e5ff';
+    if (type === 'sample') {
+      const target = this.templates.find(t => t.id === this.sampleTargetId);
+      sampleColor = target
+        ? target.color
+        : App.TPL_COLORS[(this.nextTplId - 1) % App.TPL_COLORS.length];
+    }
+
+    const activeTpl = this.templates.find(t => t.id === this.activeTplId);
+    const addColor  = activeTpl ? activeTpl.color : '#4caf50';
+
+    const styles = {
+      sample: { stroke: sampleColor, fill: sampleColor + '14', dash:[6,3] },
+      add:    { stroke: addColor,    fill: addColor + '1a',      dash:[5,3] },
+      delete: { stroke:'#ef5350',    fill:'rgba(239,83,80,0.10)', dash:[5,3] },
+    };
+    const s = styles[type];
+
+    ctx.save();
+    ctx.strokeStyle = s.stroke;
+    ctx.lineWidth   = 2;
+    ctx.setLineDash(s.dash);
+    ctx.strokeRect(x, y, w, h);
+    ctx.setLineDash([]);
+    ctx.fillStyle = s.fill;
+    ctx.fillRect(x, y, w, h);
+
+    // mm 치수 라벨
+    const wA = this.engine.s2w(a.x, a.y), wB = this.engine.s2w(b.x, b.y);
+    const dw = Math.abs(wB.x - wA.x).toFixed(1), dh = Math.abs(wB.y - wA.y).toFixed(1);
+    ctx.fillStyle = s.stroke;
+    ctx.font = 'bold 11px monospace';
+    ctx.fillText(`${dw}×${dh} mm`, x + 4, y > 16 ? y - 4 : y + h + 13);
+    ctx.restore();
+  }
+
+  // 드래그 완료 → 템플릿 추가 (누적)
+  _addTemplate(sA, sB) {
+    if (!this.hiRes) return;
+    const w1 = this.engine.s2w(sA.x, sA.y);
+    const w2 = this.engine.s2w(sB.x, sB.y);
+    const wr = {
+      x: Math.min(w1.x, w2.x),
+      y: Math.min(w1.y, w2.y),
+      w: Math.abs(w2.x - w1.x),
+      h: Math.abs(w2.y - w1.y)
+    };
+    if (wr.w < 0.5 || wr.h < 0.5) { this._status('선택 영역이 너무 작습니다 (최소 0.5mm).'); return; }
+
+    const { res, bbox } = this.hiRes;
+    const px = Math.round((wr.x - bbox.minX) * res);
+    const py = Math.round((bbox.maxY - (wr.y + wr.h)) * res);
+    const pw = Math.max(2, Math.round(wr.w * res));
+    const ph = Math.max(2, Math.round(wr.h * res));
+
+    if (px < 0 || py < 0 || px + pw > this.hiRes.canvas.width || py + ph > this.hiRes.canvas.height) {
+      this._status('샘플 영역이 도면 범위를 벗어났습니다.'); return;
+    }
+
+    const imageData = this.hiRes.canvas.getContext('2d').getImageData(px, py, pw, ph);
+    const sample = { imageData, worldRect: wr, px, py, pw, ph };
+
+    // ── 기존 템플릿에 샘플 추가 모드 ──
+    const targetTpl = this.templates.find(t => t.id === this.sampleTargetId);
+    if (targetTpl) {
+      targetTpl.samples.push(sample);
+      document.getElementById('sampleInfo').textContent =
+        `[${targetTpl.name}] 샘플 ${targetTpl.samples.length}개`;
+      this._renderTemplatePanel();
+      this._redrawOverlay();
+      this._syncModeUI();
+      this._status(`[${targetTpl.name}]에 샘플 추가 — 총 ${targetTpl.samples.length}개 변형`);
+      return;
+    }
+
+    // ── 새 템플릿 생성 ──
+    const id    = this.nextTplId++;
+    const color = App.TPL_COLORS[(id - 1) % App.TPL_COLORS.length];
+    const name  = `템플릿 ${id}`;
+
+    this.templates.push({ id, name, color, samples: [sample], hits: [] });
+
+    document.getElementById('sampleInfo').textContent =
+      `템플릿 ${id} 등록 — ${wr.w.toFixed(1)}×${wr.h.toFixed(1)} mm`;
+
+    if (this.state === 'LOADED') this.state = 'SAMPLED';
+    this._updateUI();
+    this._renderTemplatePanel();
+    this._redrawOverlay();
+    this._status(`템플릿 ${id} 등록 완료 — 총 ${this.templates.length}개`);
+  }
+
+  // 모든 템플릿에 대해 순차 NCC 배치 매칭
+  async _runBatchMatch() {
+    if (this.templates.length === 0 || !this.hiRes) return;
+    this._showProgress(true, '일괄 매칭 시작...');
+    document.getElementById('batchMatchBtn').disabled = true;
+    await new Promise(r => setTimeout(r, 20));
+
+    try {
+      const srcCtx  = this.hiRes.canvas.getContext('2d');
+      const srcData = srcCtx.getImageData(0, 0, this.hiRes.canvas.width, this.hiRes.canvas.height);
+      const { res, bbox } = this.hiRes;
+
+      // 이전 매칭 결과 제거 (수동 추가는 유지)
+      const manualHits = this.allHits.filter(m => m.manual);
+
+      for (let ti = 0; ti < this.templates.length; ti++) {
+        const tpl = this.templates[ti];
+        tpl.hits = [];
+
+        // 샘플별 NCC → 원시 히트 수집
+        const allRaw = [];
+        for (let si = 0; si < tpl.samples.length; si++) {
+          const sample = tpl.samples[si];
+          const rawHits = await this.matcher.run(
+            srcData,
+            sample.imageData,
+            this.threshold,
+            (pct, msg) => {
+              document.getElementById('progressMsg').textContent =
+                `[${ti + 1}/${this.templates.length}] ${tpl.name}` +
+                (tpl.samples.length > 1 ? ` 샘플${si + 1}/${tpl.samples.length}` : '') +
+                ` — ${msg}`;
+            }
+          );
+          rawHits.forEach(h => allRaw.push({ ...h, sample }));
+        }
+
+        // 여러 샘플 히트를 공간 NMS로 통합 (위치 겹침 제거)
+        const merged = this._mergeMultiSampleHits(allRaw);
+
+        tpl.hits = merged.map(h => {
+          const { pw, ph, worldRect } = h.sample;
+          return {
+            x:  h.x / res + bbox.minX,
+            y:  bbox.maxY - (h.y + ph) / res,
+            cx: h.x / res + bbox.minX + worldRect.w / 2,
+            cy: bbox.maxY - (h.y + ph) / res + worldRect.h / 2,
+            w:  worldRect.w,
+            h:  worldRect.h,
+            score:      h.score,
+            templateId: tpl.id,
+            color:      tpl.color
+          };
+        });
+      }
+
+      this.allHits = [
+        ...manualHits,
+        ...this.templates.flatMap(t => t.hits)
+      ];
+
+      this.state = 'DONE';
+      this._updateUI();
+      this._updateResults();
+      this._redrawOverlay();
+      this._renderTemplatePanel();
+      const total = this.allHits.filter(m => !m.manual).length;
+      this._status(`일괄 매칭 완료 — ${this.templates.length}개 템플릿, 총 ${total}개 발견`);
+    } catch (err) {
+      this._status(`매칭 오류: ${err.message}`);
+      console.error(err);
+    } finally {
+      this._showProgress(false);
+      document.getElementById('batchMatchBtn').disabled = this.templates.length === 0;
+    }
+  }
+
+  // 템플릿 패널 DOM 재구성
+  _renderTemplatePanel() {
+    const list = document.getElementById('tplList');
+    list.innerHTML = '';
+
+    document.getElementById('tplCount').textContent = `${this.templates.length}개`;
+
+    if (this.templates.length === 0) {
+      list.innerHTML = '<div id="tplEmpty">샘플 지정 모드에서<br>드래그하면<br>여기에 추가됩니다</div>';
+      return;
+    }
+
+    for (const tpl of this.templates) {
+      const item = document.createElement('div');
+      item.className = 'tpl-item';
+      item.dataset.id = tpl.id;
+
+      // 선택(수동추가) 상태 반영
+      const isActive   = this.activeTplId    === tpl.id;
+      const isAddingSample = this.sampleTargetId === tpl.id;
+      if (isActive) {
+        item.classList.add('selected');
+        item.style.borderColor = tpl.color;
+      }
+      if (isAddingSample) {
+        item.style.borderColor = tpl.color;
+        item.style.borderStyle = 'dashed';
+      }
+
+      // 헤더 행
+      const header = document.createElement('div');
+      header.className = 'tpl-item-header';
+      header.innerHTML = `
+        <div class="tpl-color" style="background:${tpl.color}"></div>
+        <input class="tpl-name" value="${tpl.name.replace(/"/g, '&quot;')}" data-id="${tpl.id}" />
+        <button class="tpl-del" data-id="${tpl.id}" title="삭제">✕</button>
+      `;
+      item.appendChild(header);
+
+      // ── 썸네일 행 (샘플별) ──────────────────────────
+      const thumbRow = document.createElement('div');
+      thumbRow.className = 'tpl-thumbs';
+
+      for (const sample of tpl.samples) {
+        const thumb = document.createElement('canvas');
+        const sc = Math.min(54 / sample.pw, 48 / sample.ph, 2);
+        thumb.width  = Math.max(1, Math.round(sample.pw * sc));
+        thumb.height = Math.max(1, Math.round(sample.ph * sc));
+        thumb.className = 'tpl-thumb';
+        if (this.hiRes) {
+          thumb.getContext('2d').drawImage(
+            this.hiRes.canvas,
+            sample.px, sample.py, sample.pw, sample.ph,
+            0, 0, thumb.width, thumb.height
+          );
+        }
+        // 더블클릭으로 개별 샘플 삭제 (2개 이상일 때만)
+        thumb.title = tpl.samples.length > 1 ? '더블클릭으로 이 샘플 삭제' : '';
+        thumb.addEventListener('dblclick', e => {
+          e.stopPropagation();
+          if (tpl.samples.length <= 1) return;
+          const idx = tpl.samples.indexOf(sample);
+          if (idx !== -1) tpl.samples.splice(idx, 1);
+          this._renderTemplatePanel();
+          this._redrawOverlay();
+          this._status(`[${tpl.name}] 샘플 삭제 — ${tpl.samples.length}개 남음`);
+        });
+        thumbRow.appendChild(thumb);
+      }
+
+      // + 샘플 추가 버튼
+      const addSampleBtn = document.createElement('button');
+      addSampleBtn.className = 'tpl-add-sample' + (isAddingSample ? ' active' : '');
+      addSampleBtn.style.borderColor = isAddingSample ? tpl.color : '';
+      addSampleBtn.style.color       = isAddingSample ? tpl.color : '';
+      addSampleBtn.textContent = '+';
+      addSampleBtn.title = isAddingSample ? '추가 모드 해제' : '이 템플릿에 샘플 추가';
+      addSampleBtn.addEventListener('click', e => {
+        e.stopPropagation();
+        if (this.sampleTargetId === tpl.id) {
+          this.sampleTargetId = null;
+        } else {
+          this.sampleTargetId = tpl.id;
+          this.canvasMode = 'sample';
+          this.engine.canvas.style.cursor = 'crosshair';
+        }
+        this._renderTemplatePanel();
+        this._syncModeUI();
+      });
+      thumbRow.appendChild(addSampleBtn);
+      item.appendChild(thumbRow);
+
+      // 메타 + 히트 정보
+      const meta = document.createElement('div');
+      meta.className = 'tpl-meta';
+      const s0 = tpl.samples[0];
+      meta.textContent = `${s0.worldRect.w.toFixed(1)}×${s0.worldRect.h.toFixed(1)} mm` +
+        (tpl.samples.length > 1 ? ` · ${tpl.samples.length}개 샘플` : '');
+      item.appendChild(meta);
+
+      let hitsText = '미실행', hitsClass = '';
+      if (this.state === 'DONE' || tpl.hits.length > 0) {
+        const n = tpl.hits.length;
+        hitsText  = n > 0 ? `${n}개 검출` : '검출 없음';
+        hitsClass = n > 0 ? 'has-hits' : 'no-hits';
+      }
+      const hitsEl = document.createElement('div');
+      hitsEl.className = `tpl-hits ${hitsClass}`;
+      hitsEl.textContent = hitsText;
+      item.appendChild(hitsEl);
+
+      // 선택 힌트
+      const selHint = document.createElement('div');
+      selHint.className = 'tpl-sel-hint';
+      selHint.textContent = '수동 추가 시 이 레이어에 포인트가 추가됩니다';
+      item.appendChild(selHint);
+
+      list.appendChild(item);
+
+      // 아이템 클릭 → 활성 레이어 선택/해제
+      item.addEventListener('click', e => {
+        if (e.target.classList.contains('tpl-name') ||
+            e.target.classList.contains('tpl-del')  ||
+            e.target.classList.contains('tpl-add-sample') ||
+            e.target.classList.contains('tpl-thumb')) return;
+        const id = +item.dataset.id;
+        this.activeTplId = (this.activeTplId === id) ? null : id;
+        this._renderTemplatePanel();
+        this._syncModeUI();
+      });
+
+      header.querySelector('.tpl-name').addEventListener('input', e => {
+        const t = this.templates.find(t => t.id === +e.target.dataset.id);
+        if (t) { t.name = e.target.value; this._redrawOverlay(); this._syncModeUI(); }
+      });
+      header.querySelector('.tpl-del').addEventListener('click', e => {
+        this._removeTemplate(+e.currentTarget.dataset.id);
+      });
+    }
+  }
+
+  // 여러 샘플에서 나온 히트를 공간 NMS로 통합
+  _mergeMultiSampleHits(hits) {
+    if (hits.length === 0) return [];
+    hits.sort((a, b) => b.score - a.score);
+    const kept = [];
+    const used = new Set();
+    for (const h of hits) {
+      const gw = Math.max(h.sample.pw, 1);
+      const gh = Math.max(h.sample.ph, 1);
+      const gx = Math.floor(h.x / (gw * 0.6));
+      const gy = Math.floor(h.y / (gh * 0.6));
+      const key = `${gx},${gy}`;
+      if (!used.has(key)) {
+        kept.push(h);
+        for (let dy = -1; dy <= 1; dy++)
+          for (let dx = -1; dx <= 1; dx++)
+            used.add(`${gx + dx},${gy + dy}`);
+      }
+    }
+    return kept;
+  }
+
+  // 템플릿 개별 삭제
+  _removeTemplate(id) {
+    this.templates = this.templates.filter(t => t.id !== id);
+    this.allHits   = this.allHits.filter(m => m.templateId !== id);
+    if (this.activeTplId   === id) this.activeTplId   = null;
+    if (this.sampleTargetId === id) this.sampleTargetId = null;
+    if (this.templates.length === 0 && this.state !== 'IDLE') {
+      this.state = 'LOADED';
+    }
+    this._updateUI();
+    this._renderTemplatePanel();
+    this._updateResults();
+    this._redrawOverlay();
+    this._status(`템플릿 삭제 — ${this.templates.length}개 남음`);
+  }
+
+  // 전체 초기화
+  _clearAllTemplates() {
+    this.templates   = [];
+    this.allHits     = [];
+    this.nextTplId   = 1;
+    this.activeTplId    = null;
+    this.sampleTargetId = null;
+    if (this.state !== 'IDLE') this.state = 'LOADED';
+    this._updateUI();
+    this._renderTemplatePanel();
+    this._updateResults();
+    this._redrawOverlay();
+    document.getElementById('sampleInfo').textContent = '대기 중...';
+    this._status('모든 템플릿이 초기화되었습니다.');
+  }
+
+  _redrawOverlay() {
+    const ctx = this.overlayCtx;
+    ctx.clearRect(0, 0, this.overlayCv.width, this.overlayCv.height);
+
+    // ── 등록된 템플릿 샘플 박스 (색상별, 샘플마다 표시) ──
+    for (const tpl of this.templates) {
+      const c = tpl.color;
+      for (let si = 0; si < tpl.samples.length; si++) {
+        const wr = tpl.samples[si].worldRect;
+        const tl = this.engine.w2s(wr.x,        wr.y + wr.h);
+        const br = this.engine.w2s(wr.x + wr.w, wr.y);
+        const bw = br.x - tl.x, bh = br.y - tl.y;
+
+        ctx.save();
+        ctx.fillStyle = c + '14';
+        ctx.fillRect(tl.x, tl.y, bw, bh);
+
+        ctx.shadowColor = c;
+        ctx.shadowBlur  = 10;
+        ctx.strokeStyle = c;
+        ctx.lineWidth   = 2.5;
+        ctx.setLineDash([8, 4]);
+        ctx.strokeRect(tl.x, tl.y, bw, bh);
+        ctx.setLineDash([]);
+        ctx.shadowBlur  = 0;
+
+        this._drawCorners(ctx, tl.x, tl.y, bw, bh, c, 12, 3);
+
+        // 첫 번째 샘플엔 이름, 추가 샘플엔 번호 표시
+        ctx.font = 'bold 10px monospace';
+        const lbl  = si === 0 ? tpl.name : `${tpl.name} #${si + 1}`;
+        const lblW = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = 'rgba(0,0,0,0.85)';
+        ctx.fillRect(tl.x, tl.y - 18, Math.max(lblW, 40), 16);
+        ctx.fillStyle = c;
+        ctx.fillText(lbl, tl.x + 3, tl.y - 5);
+        ctx.restore();
+      }
+    }
+
+    // ── 포인트 마킹 모드 ─────────────────────────────────
+    if (this.pointMode) {
+      const visible = this._filtered();
+      for (const m of visible) {
+        const cp = this.engine.w2s(m.cx, m.cy);
+        const c  = m.color || '#69f0ae';
+        ctx.save();
+        // 외곽 글로우
+        ctx.shadowColor = c;
+        ctx.shadowBlur  = 14;
+        // 채운 원
+        ctx.fillStyle = c;
+        ctx.beginPath();
+        ctx.arc(cp.x, cp.y, 7, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        // 흰 테두리
+        ctx.strokeStyle = 'rgba(255,255,255,0.7)';
+        ctx.lineWidth = 1.5;
+        ctx.stroke();
+        // 십자선
+        ctx.strokeStyle = 'rgba(0,0,0,0.6)';
+        ctx.lineWidth = 1;
+        ctx.beginPath();
+        ctx.moveTo(cp.x - 11, cp.y); ctx.lineTo(cp.x + 11, cp.y);
+        ctx.moveTo(cp.x, cp.y - 11); ctx.lineTo(cp.x, cp.y + 11);
+        ctx.stroke();
+        ctx.shadowBlur = 0;
+        // 이름 라벨
+        const ptTpl  = this.templates.find(t => t.id === m.templateId);
+        const ptLbl  = m.manual ? '수동' : (ptTpl ? ptTpl.name : '');
+        if (ptLbl) {
+          ctx.font = 'bold 10px monospace';
+          const lw = ctx.measureText(ptLbl).width + 6;
+          ctx.fillStyle = 'rgba(0,0,0,0.75)';
+          ctx.fillRect(cp.x + 10, cp.y - 14, lw, 14);
+          ctx.fillStyle = c;
+          ctx.fillText(ptLbl, cp.x + 13, cp.y - 3);
+        }
+        ctx.restore();
+      }
+      return; // 포인트 모드에서는 박스 생략
+    }
+
+    // ── 매칭 결과 박스 ────────────────────────────────────
+    const visible = this._filtered();
+    for (const m of visible) {
+      const tl = this.engine.w2s(m.x,       m.y + m.h);
+      const br = this.engine.w2s(m.x + m.w, m.y);
+      const bw = br.x - tl.x, bh = br.y - tl.y;
+
+      let strokeColor, fillColor;
+      if (m.manual) {
+        strokeColor = '#69f0ae';
+        fillColor   = 'rgba(105,240,174,0.07)';
+      } else if (m.color) {
+        strokeColor = m.color;
+        fillColor   = m.color + '12';
+      } else {
+        const t = Math.max(0, Math.min(1, (m.score - this.threshold) / (1 - this.threshold)));
+        const r = Math.round(255 * (1 - t));
+        const g = Math.round(180 * t + 75);
+        strokeColor = `rgb(${r},${g},60)`;
+        fillColor   = `rgba(${r},${g},60,0.06)`;
+      }
+
+      ctx.save();
+      ctx.fillStyle = fillColor;
+      ctx.fillRect(tl.x, tl.y, bw, bh);
+
+      ctx.shadowColor = strokeColor;
+      ctx.shadowBlur  = 8;
+      ctx.strokeStyle = strokeColor;
+      ctx.lineWidth   = 2.5;
+      ctx.strokeRect(tl.x, tl.y, bw, bh);
+      ctx.shadowBlur  = 0;
+
+      this._drawCorners(ctx, tl.x, tl.y, bw, bh, strokeColor, 10, 2.5);
+
+      // 스코어/라벨 배지 — 이름 + 스코어
+      const hitTpl = this.templates.find(t => t.id === m.templateId);
+      const name   = hitTpl ? hitTpl.name : '';
+      const lbl    = m.manual
+        ? (name ? `수동 · ${name}` : '수동')
+        : (name ? `${name} · ${(m.score * 100).toFixed(0)}%` : `${(m.score * 100).toFixed(0)}%`);
+      ctx.font = 'bold 10px monospace';
+      const lblW = ctx.measureText(lbl).width + 8;
+      ctx.fillStyle = 'rgba(0,0,0,0.75)';
+      ctx.fillRect(tl.x, tl.y, lblW, 16);
+      ctx.fillStyle   = strokeColor;
+      ctx.fillText(lbl, tl.x + 4, tl.y + 11);
+
+      // 중심 십자 도트
+      const cp = this.engine.w2s(m.cx, m.cy);
+      ctx.fillStyle = strokeColor;
+      ctx.beginPath(); ctx.arc(cp.x, cp.y, 4, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = '#000'; ctx.lineWidth = 1;
+      ctx.beginPath();
+      ctx.moveTo(cp.x - 6, cp.y); ctx.lineTo(cp.x + 6, cp.y);
+      ctx.moveTo(cp.x, cp.y - 6); ctx.lineTo(cp.x, cp.y + 6);
+      ctx.stroke();
+
+      ctx.restore();
+    }
+  }
+
+  // L자 코너 마커 헬퍼
+  _drawCorners(ctx, x, y, w, h, color, size = 10, lw = 2.5) {
+    ctx.save();
+    ctx.strokeStyle = color;
+    ctx.lineWidth   = lw;
+    ctx.lineCap     = 'square';
+    const s = Math.min(size, w / 2, h / 2);
+    ctx.beginPath();
+    ctx.moveTo(x,     y + s); ctx.lineTo(x, y);     ctx.lineTo(x + s,     y);
+    ctx.moveTo(x+w-s, y);     ctx.lineTo(x+w, y);   ctx.lineTo(x+w,       y + s);
+    ctx.moveTo(x,     y+h-s); ctx.lineTo(x, y+h);   ctx.lineTo(x + s,     y+h);
+    ctx.moveTo(x+w-s, y+h);   ctx.lineTo(x+w, y+h); ctx.lineTo(x+w,       y+h-s);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  _updateResults() {
+    const vis = this._filtered();
+    document.getElementById('matchCount').textContent =
+      vis.length > 0 ? `${vis.length}개 검출됨` : '— 없음 —';
+
+    document.getElementById('resultList').innerHTML =
+      vis.map((m, i) => {
+        const dot = m.color
+          ? `<span class="ri-dot" style="background:${m.color}"></span>`
+          : '<span class="ri-dot" style="background:#69f0ae"></span>';
+        const scoreStr = m.manual ? '수동' : `${(m.score * 100).toFixed(1)}%`;
+        return `<div class="ri">${dot}#${i + 1} &nbsp; X:${m.cx.toFixed(2)} &nbsp; Y:${m.cy.toFixed(2)} mm &nbsp; ${scoreStr}</div>`;
+      }).join('');
+
+    const ok = vis.length > 0;
+    document.getElementById('csvBtn').disabled  = !ok;
+    document.getElementById('jsonBtn').disabled = !ok;
+  }
+
+  _updateUI() {
+    const s = this.state;
+    const setStep = (id, active, done) => {
+      const el = document.getElementById(id);
+      el.className = 'step' + (active ? ' active' : '') + (done ? ' done' : '');
+    };
+    setStep('step1', s === 'IDLE',    ['LOADED','SAMPLED','DONE'].includes(s));
+    setStep('step2', s === 'LOADED',  ['SAMPLED','DONE'].includes(s));
+    setStep('step3', s === 'SAMPLED', s === 'DONE');
+    setStep('step4', s === 'DONE',    false);
+
+    document.getElementById('fitBtn').disabled          = s === 'IDLE';
+    document.getElementById('sampleModeBtn').disabled   = s === 'IDLE';
+
+    // 템플릿 패널 버튼
+    const hasTpls = this.templates.length > 0;
+    document.getElementById('batchMatchBtn').disabled   = !hasTpls;
+    document.getElementById('clearAllTplBtn').disabled  = !hasTpls;
+
+    // 편집 툴바는 DONE 상태에서만 표시
+    document.getElementById('editTools').style.display  = s === 'DONE' ? 'block' : 'none';
+
+    if (s !== 'DONE' && (this.canvasMode === 'add' || this.canvasMode === 'delete')) {
+      this.canvasMode = null;
+    }
+    this._syncModeUI();
+  }
+
+  // 수동으로 히트 추가 (드래그 범위 = 박스 크기)
+  _addHit(sA, sB) {
+    if (!this.hiRes) return;
+    const w1 = this.engine.s2w(sA.x, sA.y);
+    const w2 = this.engine.s2w(sB.x, sB.y);
+    const bw = Math.abs(w2.x - w1.x), bh = Math.abs(w2.y - w1.y);
+    if (bw < 0.5 || bh < 0.5) return;
+    const bx = Math.min(w1.x, w2.x), by = Math.min(w1.y, w2.y);
+
+    const activeTpl = this.templates.find(t => t.id === this.activeTplId);
+    const hit = {
+      x: bx, y: by,
+      cx: bx + bw / 2, cy: by + bh / 2,
+      w: bw, h: bh,
+      score: 1.0,
+      manual: true,
+      templateId: activeTpl ? activeTpl.id   : null,
+      color:      activeTpl ? activeTpl.color : '#69f0ae'
+    };
+    this.allHits.push(hit);
+    if (activeTpl) activeTpl.hits.push(hit);
+
+    this._updateResults();
+    this._renderTemplatePanel();
+    this._redrawOverlay();
+    const layerInfo = activeTpl ? ` → [${activeTpl.name}]` : '';
+    this._status(`수동 추가 완료${layerInfo} — 총 ${this._filtered().length}개`);
+  }
+
+  // 드래그 범위 안의 히트 삭제
+  _deleteHits(sA, sB) {
+    const w1 = this.engine.s2w(sA.x, sA.y);
+    const w2 = this.engine.s2w(sB.x, sB.y);
+    const rx0 = Math.min(w1.x, w2.x), rx1 = Math.max(w1.x, w2.x);
+    const ry0 = Math.min(w1.y, w2.y), ry1 = Math.max(w1.y, w2.y);
+    const before = this.allHits.length;
+    this.allHits = this.allHits.filter(m =>
+      !(m.cx >= rx0 && m.cx <= rx1 && m.cy >= ry0 && m.cy <= ry1)
+    );
+    // 템플릿 hits 배열도 동기화
+    for (const tpl of this.templates) {
+      tpl.hits = tpl.hits.filter(m =>
+        !(m.cx >= rx0 && m.cx <= rx1 && m.cy >= ry0 && m.cy <= ry1)
+      );
+    }
+    const removed = before - this.allHits.length;
+    this._updateResults();
+    this._renderTemplatePanel();
+    this._redrawOverlay();
+    this._status(`${removed}개 삭제 — 총 ${this._filtered().length}개 남음`);
+  }
+
+  // 모든 모드 버튼 & 힌트 동기화
+  _syncModeUI() {
+    const sampleBtn = document.getElementById('sampleModeBtn');
+    const addBtn    = document.getElementById('addModeBtn');
+    const delBtn    = document.getElementById('delModeBtn');
+    const editHint  = document.getElementById('editHint');
+
+    sampleBtn.className = 'edit-btn' + (this.canvasMode === 'sample' ? ' active-sample' : '');
+    addBtn.className    = 'edit-btn' + (this.canvasMode === 'add'    ? ' active-add'    : '');
+    delBtn.className    = 'edit-btn' + (this.canvasMode === 'delete' ? ' active-del'    : '');
+
+    if (sampleBtn) {
+      if (this.canvasMode === 'sample') {
+        const target = this.templates.find(t => t.id === this.sampleTargetId);
+        sampleBtn.textContent = target
+          ? `✏ [${target.name}]에 샘플 추가 중`
+          : '✏ 샘플 지정 중 (클릭으로 해제)';
+      } else {
+        sampleBtn.textContent = '✏ 샘플 지정 모드';
+      }
+    }
+
+    if (editHint) {
+      if (this.canvasMode === 'add') {
+        const at = this.templates.find(t => t.id === this.activeTplId);
+        editHint.textContent = at
+          ? `드래그 → [${at.name}] 레이어에 포인트 추가`
+          : '오른쪽 패널에서 레이어를 선택한 뒤 드래그하세요';
+        editHint.style.color = at ? at.color : '#ef5350';
+      } else if (this.canvasMode === 'delete') {
+        editHint.textContent = '드래그 범위 안의 검출 결과를 모두 삭제합니다';
+        editHint.style.color = '';
+      } else {
+        editHint.textContent = '모드를 선택한 뒤 캔버스를 드래그하세요';
+        editHint.style.color = '';
+      }
+    }
+
+    const modeLabel = { sample:'✏ 샘플 지정 모드', add:'＋ 수동 추가 모드', delete:'✂ 범위 삭제 모드' };
+    const el = document.getElementById('statusMode');
+    if (el) el.textContent = this.canvasMode ? modeLabel[this.canvasMode] : '';
+  }
+
+  _filtered() {
+    return this.allHits.filter(m => m.manual || m.score >= this.threshold);
+  }
+
+  _exportCsv() {
+    const rows = ['index,template_name,template_color,cx_mm,cy_mm,x_mm,y_mm,width_mm,height_mm,score'];
+    this._filtered().forEach((m, i) => {
+      const tpl = this.templates.find(t => t.id === m.templateId);
+      const tname = m.manual ? '수동' : (tpl?.name ?? '');
+      const tcolor = m.manual ? '' : (tpl?.color ?? m.color ?? '');
+      rows.push(`${i+1},"${tname}",${tcolor},${m.cx.toFixed(4)},${m.cy.toFixed(4)},${m.x.toFixed(4)},${m.y.toFixed(4)},${m.w.toFixed(4)},${m.h.toFixed(4)},${m.score.toFixed(4)}`);
+    });
+    this._dl('sensor_matches.csv', rows.join('\n'), 'text/csv');
+  }
+
+  _exportJson() {
+    const out = {
+      tool: 'Precision Sensor Matcher v3',
+      exported: new Date().toISOString(),
+      threshold: this.threshold,
+      templates: this.templates.map(t => ({
+        id: t.id, name: t.name, color: t.color,
+        size_mm: { w: +t.worldRect.w.toFixed(4), h: +t.worldRect.h.toFixed(4) },
+        hits: t.hits.length
+      })),
+      count: this._filtered().length,
+      matches: this._filtered().map((m, i) => {
+        const tpl = this.templates.find(t => t.id === m.templateId);
+        return {
+          index:    i + 1,
+          template: m.manual ? null : { id: m.templateId, name: tpl?.name, color: m.color },
+          manual:   !!m.manual,
+          center:   { x: +m.cx.toFixed(4), y: +m.cy.toFixed(4) },
+          bounds:   { x: +m.x.toFixed(4),  y: +m.y.toFixed(4), w: +m.w.toFixed(4), h: +m.h.toFixed(4) },
+          score:    +m.score.toFixed(4)
+        };
+      })
+    };
+    this._dl('sensor_matches.json', JSON.stringify(out, null, 2), 'application/json');
+  }
+
+  _dl(name, content, mime) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([content], { type: mime }));
+    a.download = name;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  _status(msg) { document.getElementById('statusMsg').textContent = msg; }
+
+  _showProgress(on, msg = '') {
+    const el = document.getElementById('progressOverlay');
+    el.classList.toggle('show', on);
+    if (msg) document.getElementById('progressMsg').textContent = msg;
+  }
+}
+
+/* ══════════════════════════════════════════════════════
+   Bootstrap
+══════════════════════════════════════════════════════ */
+window.addEventListener('DOMContentLoaded', () => new App());
+</script>
+</body>
+</html>
